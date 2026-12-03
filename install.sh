@@ -91,11 +91,6 @@ set_core_vars() {
     esac
     is_core_dir=/etc/$is_core
     is_core_bin=$is_core_dir/bin/$is_core
-    # relay 的二进制叫 realm，配置是 toml
-    [[ $is_relay ]] && {
-        is_core_bin=$is_core_dir/bin/realm
-        is_config_json=$is_core_dir/relay.toml
-    }
     is_conf_dir=$is_core_dir/conf
     is_log_dir=/var/log/$is_core
     is_sh_bin=/usr/local/bin/$is_core
@@ -103,6 +98,11 @@ set_core_vars() {
     is_sh_repo=9tyone91/vpn-oneclick
     is_pkg="wget unzip"
     is_config_json=$is_core_dir/config.json
+    # relay 的二进制叫 realm，配置是 toml（必须放在通用赋值之后，否则被覆盖）
+    [[ $is_relay ]] && {
+        is_core_bin=$is_core_dir/bin/realm
+        is_config_json=$is_core_dir/relay.toml
+    }
 }
 
 # 交互选择内核
