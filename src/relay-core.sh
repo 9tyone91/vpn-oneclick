@@ -48,7 +48,8 @@ relay_link_gen() {
 
 # 从 conf/*.conf 生成 relay.toml
 relay_gen() {
-    local f listen remote found=
+    # 注意: base_link 也必须 local，否则 source 其它 conf 时会污染调用者的 base_link
+    local f listen remote base_link found=
     mkdir -p "$conf_dir"
     {
         echo "[network]"
