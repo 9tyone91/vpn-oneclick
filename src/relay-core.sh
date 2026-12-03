@@ -77,8 +77,15 @@ relay_gen() {
 
 relay_add() {
     local port="$1" target="$2" base_link="$3" link
-    [[ -z "$port" ]] && { echo -ne "监听端口 (如 443): "; read -r port; }
-    [[ -z "$target" ]] && { echo -ne "目标 host:port (如 1.2.3.4:443): "; read -r target; }
+    if [[ -z "$port" ]]; then
+        echo -ne "监听端口 [443]: "
+        read -r port
+        port=${port:-443}
+    fi
+    while [[ -z "$target" ]]; do
+        echo -ne "目标 host:port (必填, 如 1.2.3.4:443): "
+        read -r target
+    done
     [[ "$port" =~ ^[0-9]+$ ]] || { _red "端口不合法"; return 1; }
     [[ "$target" == *:* ]] || { _red "目标格式应为 host:port"; return 1; }
     [[ -f "$conf_dir/$port.conf" ]] && { _yellow "端口 $port 已存在"; return 1; }
@@ -133,7 +140,10 @@ relay_list() {
 
 relay_link() {
     local port="$1" f listen remote base_link link
-    [[ -z "$port" ]] && { echo -ne "查看哪个端口的链接: "; read -r port; }
+    while [[ -z "$port" ]]; do
+        echo -ne "查看哪个端口的链接: "
+        read -r port
+    done
     f="$conf_dir/$port.conf"
     [[ -f "$f" ]] || { _red "端口 $port 不存在"; return 1; }
     listen=
