@@ -158,3 +158,20 @@ relay uninstall         # 卸载
 /etc/relay/conf/<端口>.conf    # 每个转发一个
 /etc/relay/relay.toml          # 汇总，realm 读取
 ```
+
+### 添加转发并生成客户端链接
+
+`relay add` 支持粘贴原链接，自动改写成指向中转机的链接：
+
+```bash
+relay add 443 83.147.13.151:41892
+# 监听端口: 443
+# 目标: 83.147.13.151:41892
+# 粘贴原 REALITY 链接: vless://uuid@83.147.13.151:41892?...&sni=...&pbk=...
+# → 输出: vless://uuid@<中转IP>:443?...&sni=...&pbk=...
+```
+
+- 支持 **VLESS-REALITY / SS / VMess(新版)**：只替换 `@host:port`，其余参数不动
+- 中转 IP 自动取（`one.one.one.one/cdn-cgi/trace`）
+- `relay list` 显示转发+链接，`relay link 443` 单独查看
+- 不粘原链接也能加转发，只是不生成链接
