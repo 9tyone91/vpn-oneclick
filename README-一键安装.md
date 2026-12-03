@@ -117,3 +117,44 @@ bash <(curl -fsSL https://raw.githubusercontent.com/9tyone91/vpn-oneclick/main/i
 ```bash
 unzip -l code.zip   # 应含 v2ray.sh xray.sh src/
 ```
+
+---
+
+## 九、中转机（relay）部署
+
+脚本现在支持第三种角色：**中转机**（realm 转发），用于"你 → 中转(线路好) → 代理服务器"。
+
+### 安装
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/9tyone91/vpn-oneclick/main/install.sh) -c relay
+```
+或交互选第 3 项。
+
+安装内容：
+- realm 二进制（v2.9.6 musl 静态版，兼容 Debian/Ubuntu/CentOS）
+- `/usr/local/bin/relay` 管理命令
+- `relay.service`（systemd）
+
+### 添加转发
+```bash
+relay add 443 <目标服务器IP>:443
+# 或交互
+relay
+```
+
+### 管理
+```bash
+relay list              # 查看转发
+relay del 443           # 删除
+relay start|stop|restart|status
+relay uninstall         # 卸载
+```
+
+### 客户端
+把链接里的地址换成**中转机 IP**，端口换成中转的监听端口，其他（SNI/密钥/shortId）不变。
+
+### 配置存储
+```
+/etc/relay/conf/<端口>.conf    # 每个转发一个
+/etc/relay/relay.toml          # 汇总，realm 读取
+```

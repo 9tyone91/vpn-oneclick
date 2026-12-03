@@ -51,6 +51,23 @@ ProtectSystem=full
 [Install]
 WantedBy=multi-user.target"
         ;;
+    relay)
+        cat >/lib/systemd/system/relay.service <<<"
+[Unit]
+Description=Realm Relay Service
+After=network.target nss-lookup.target
+
+[Service]
+User=root
+NoNewPrivileges=true
+ExecStart=$is_core_bin -c $is_config_json
+Restart=on-failure
+LimitNOFILE=1048576
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target"
+        ;;
     esac
 
     # enable, reload

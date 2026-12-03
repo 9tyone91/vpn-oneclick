@@ -74,12 +74,28 @@ set_core_vars() {
         is_core_name=V2Ray
         is_core_repo=v2fly/v2ray-core
         ;;
+    relay)
+        is_core=relay
+        is_core_name=Realm
+        is_core_repo=zhboner/realm
+        is_relay=1
+        case $(uname -m) in
+        x86_64 | amd64) realm_arch=x86_64 ;;
+        aarch64 | arm64) realm_arch=aarch64 ;;
+        *) err "relay 仅支持 x86_64 / aarch64 (当前: $(uname -m))" ;;
+        esac
+        ;;
     *)
-        err "未知内核: ${core_choice} (仅支持 v2ray / xray)"
+        err "未知角色: ${core_choice} (仅支持 v2ray / xray / relay)"
         ;;
     esac
     is_core_dir=/etc/$is_core
     is_core_bin=$is_core_dir/bin/$is_core
+    # relay 的二进制叫 realm，配置是 toml
+    [[ $is_relay ]] && {
+        is_core_bin=$is_core_dir/bin/realm
+        is_config_json=$is_core_dir/relay.toml
+    }
     is_conf_dir=$is_core_dir/conf
     is_log_dir=/var/log/$is_core
     is_sh_bin=/usr/local/bin/$is_core
@@ -93,18 +109,20 @@ set_core_vars() {
 choose_core() {
     [[ $core_choice ]] && return
     echo
-    echo "请选择要安装的内核:"
-    echo "  1) v2ray-core   经典, 通用, 兼容性好"
-    echo "  2) xray-core    支持 REALITY / XTLS, 抗检测更强 (推荐)"
+    echo "请选择要安装的角色:"
+    echo "  1) v2ray-core   代理服务器 (经典, 通用)"
+    echo "  2) xray-core    代理服务器 (支持 REALITY / XTLS, 推荐)"
+    echo "  3) relay        中转机 (realm 转发, 无代理功能)"
     echo
     while :; do
-        echo -ne "请输入 [1-2]: "
+        echo -ne "请输入 [1-3]: "
         # 优先读终端, 兼容 curl | bash / bash <(...) 管道场景
         read REPLY < /dev/tty 2>/dev/null || read REPLY
         case $REPLY in
         1) core_choice=v2ray && break ;;
         2) core_choice=xray && break ;;
-        *) echo "输入错误, 请输入 1 或 2" ;;
+        3) core_choice=relay && break ;;
+        *) echo "输入错误, 请输入 1-3" ;;
         esac
     done
     echo "已选择内核: $(_green $core_choice)"
@@ -198,8 +216,13 @@ install_pkg() {
 download() {
     case $1 in
     core)
-        link=https://github.com/${is_core_repo}/releases/latest/download/${is_core}-linux-${is_core_arch}.zip
-        [[ $is_core_ver ]] && link="https://github.com/${is_core_repo}/releases/download/${is_core_ver}/${is_core}-linux-${is_core_arch}.zip"
+        if [[ $is_relay ]]; then
+            # realm 固定版本 v2.9.6，musl 静态版（兼容 Debian/Ubuntu/CentOS/Alpine）
+            link="https://github.com/${is_core_repo}/releases/download/v2.9.6/realm-${realm_arch}-unknown-linux-musl.tar.gz"
+        else
+            link=https://github.com/${is_core_repo}/releases/latest/download/${is_core}-linux-${is_core_arch}.zip
+            [[ $is_core_ver ]] && link="https://github.com/${is_core_repo}/releases/download/${is_core_ver}/${is_core}-linux-${is_core_arch}.zip"
+        fi
         name=$is_core_name
         tmpfile=$tmpcore
         is_ok=$is_core_ok
@@ -408,8 +431,8 @@ main() {
     # check background tasks status
     check_status
 
-    # test $is_core_file
-    if [[ $is_core_file ]]; then
+    # test $is_core_file (relay 不走 zip 测试)
+    if [[ $is_core_file && ! $is_relay ]]; then
         unzip -qo $is_core_ok -d $tmpdir/testzip &>/dev/null
         [[ $? != 0 ]] && {
             msg err "${is_core_name} 文件无法通过测试."
@@ -445,6 +468,9 @@ main() {
     # copy core file or unzip core zip file
     if [[ $is_core_file ]]; then
         cp -rf $tmpdir/testzip/* $is_core_dir/bin
+    elif [[ $is_relay ]]; then
+        # realm 是 tar.gz，解出 realm 二进制
+        tar -xzf $is_core_ok -C $is_core_dir/bin
     else
         unzip -qo $is_core_ok -d $is_core_dir/bin
     fi
@@ -474,10 +500,16 @@ main() {
 
     # create condf dir
     mkdir -p $is_conf_dir
+    # relay: 写一个占位配置(realm 空配置会 panic，至少要一个 endpoint)
+    [[ $is_relay ]] && printf '[network]\nno_tcp = false\nuse_udp = true\n\n[[endpoints]]\nlisten = "127.0.0.1:65535"\nremote = "127.0.0.1:65535"\n' >$is_config_json
 
-    load core.sh
-    # create a tcp config
-    add tcp
+    if [[ $is_relay ]]; then
+        msg ok "Relay 安装完成, 运行 relay 命令添加转发"
+    else
+        load core.sh
+        # create a tcp config
+        add tcp
+    fi
     # remove tmp dir and exit.
     exit_and_del_tmpdir ok
 }
